@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>The Skill Loop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,300..800;1,6..72,300..800&family=DM+Sans:opsz,wght@9..40,300..700&family=JetBrains+Mono:wght@300..600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  ol, ul { list-style: none; }
+  button { background: none; border: 0; cursor: pointer; color: inherit; font: inherit; }
+
+  :root {
+    --bg: #0A0A0F;
+    --bg-2: #14141B;
+    --fg: #FAF6E8;
+    --fg-2: #C9C2AE;
+    --fg-3: #8B8473;
+    --fg-4: #5A5447;
+    --hair: #1F1E22;
+    --hair-2: #2F2C28;
+    --hair-3: #44403A;
+
+    --accent: #F5C144;
+    --accent-soft: rgba(245, 193, 68, 0.20);
+    --accent-line: rgba(245, 193, 68, 0.65);
+
+    --display: 'Newsreader', 'Times New Roman', serif;
+    --sans: 'DM Sans', system-ui, -apple-system, sans-serif;
+    --mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    --t: cubic-bezier(.2,.7,.1,1);
+  }
+
+  /* Per-chapter accents (Quality is embedded into Capture; no separate chapter) */
+  .deck[data-current-chapter="1"]  { --accent: #F5C144; --accent-soft: rgba(245,193,68,.20);  --accent-line: rgba(245,193,68,.7); }
+  .deck[data-current-chapter="2"]  { --accent: #8FE07A; --accent-soft: rgba(143,224,122,.20); --accent-line: rgba(143,224,122,.7); }
+  .deck[data-current-chapter="3"]  { --accent: #5BB5F0; --accent-soft: rgba(91,181,240,.20);  --accent-line: rgba(91,181,240,.7); }
+  .deck[data-current-chapter="4"]  { --accent: #FF8E45; --accent-soft: rgba(255,142,69,.20);  --accent-line: rgba(255,142,69,.7); }
+  .deck[data-current-chapter="5"]  { --accent: #C485F0; --accent-soft: rgba(196,133,240,.20); --accent-line: rgba(196,133,240,.7); }
+  .deck[data-current-chapter="6"]  { --accent: #F58CA9; --accent-soft: rgba(245,140,169,.20); --accent-line: rgba(245,140,169,.7); }
+  .deck[data-current-chapter="7"]  { --accent: #F5DA5A; --accent-soft: rgba(245,218,90,.20);  --accent-line: rgba(245,218,90,.7); }
+  .deck[data-current-chapter="8"]  { --accent: #F5C144; --accent-soft: rgba(245,193,68,.20);  --accent-line: rgba(245,193,68,.7); }
+
+  body {
+    font-family: var(--sans);
+    font-weight: 400;
+    background: var(--bg);
+    color: var(--fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow: hidden;
+    letter-spacing: 0.005em;
+  }
+
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background: radial-gradient(140% 100% at 50% 50%, transparent 60%, rgba(0,0,0,0.42) 100%);
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  .frame {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ---------- Chapter Nav ---------- */
+  .nav {
+    position: fixed;
+    left: 32px;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 50;
+    user-select: none;
+  }
+  .nav .nav-rule {
+    position: absolute;
+    left: 13px;
+    top: 14px;
+    bottom: 14px;
+    width: 1px;
+    background: linear-gradient(180deg, transparent, var(--hair-2) 12%, var(--hair-2) 88%, transparent);
+  }
+  .nav .nav-progress {
+    position: absolute;
+    left: 13px;
+    top: 14px;
+    width: 1px;
+    background: var(--accent);
+    height: 0;
+    transition: height 700ms var(--t), background 400ms var(--t);
+    box-shadow: 0 0 8px var(--accent-line);
+  }
+  .chapters {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 14px 0;
+  }
+  .chapters li {
+    display: grid;
+    grid-template-columns: 28px 1fr;
+    align-items: center;
+    gap: 14px;
+    padding: 5px 0;
+    cursor: pointer;
+    transition: color 240ms var(--t), opacity 240ms var(--t);
+    color: var(--fg-3);
+    opacity: 0.7;
+  }
+  .chapters li:hover { color: var(--fg-2); opacity: 1; }
+  .chapters .num {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    font-weight: 400;
+    color: var(--fg-4);
+    transition: color 240ms var(--t);
+    text-align: center;
+    background: var(--bg);
+    padding: 2px 0;
+    width: 28px;
+    border-radius: 2px;
+  }
+  .chapters .label {
+    font-family: var(--sans);
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+  .chapters li.active { color: var(--fg); opacity: 1; }
+  .chapters li.active .num { color: var(--accent); }
+  .chapters li.active .label { color: var(--fg); }
+  .chapters li.past { opacity: 0.45; }
+
+  /* ---------- Counter ---------- */
+  .counter {
+    position: fixed;
+    top: 30px;
+    right: 38px;
+    z-index: 50;
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.18em;
+    color: var(--fg-3);
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+  .counter .cur { color: var(--fg); font-variant-numeric: tabular-nums; }
+  .counter .sep { color: var(--fg-4); }
+  .counter .tot { color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+  /* ---------- Step indicator (small dots top right under counter for animated slides) ---------- */
+  .step-indicator {
+    position: fixed;
+    top: 56px;
+    right: 38px;
+    z-index: 50;
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 320ms var(--t);
+  }
+  .step-indicator.visible { opacity: 1; }
+  .step-indicator .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--fg-4);
+    transition: background 240ms var(--t), transform 240ms var(--t);
+  }
+  .step-indicator .dot.on { background: var(--accent); }
+
+  /* ---------- Deck ---------- */
+  .deck { position: relative; width: 100%; height: 100%; }
+  .slide {
+    position: absolute;
+    inset: 0;
+    padding: 70px 80px 64px 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: opacity 600ms var(--t), transform 800ms var(--t);
+  }
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translateY(0);
+    z-index: 5;
+  }
+
+  .slide-inner {
+    width: 100%;
+    max-width: 1380px;
+    height: 100%;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  /* Step animation system */
+  .slide.has-steps [data-target] {
+    transition: opacity 400ms var(--t), filter 400ms var(--t);
+  }
+  .slide.has-steps.step-active [data-target] { opacity: 0.4; }
+  .slide.has-steps.step-active [data-target].is-active { opacity: 1; }
+  /* Brighten SVG strokes when active */
+  .slide.has-steps.step-active [data-target].is-active circle.node-circle {
+    stroke-width: 2.4;
+    filter: drop-shadow(0 0 12px var(--accent-line));
+  }
+
+  /* Display & utility text */
+  .display {
+    font-family: var(--display);
+    font-optical-sizing: auto;
+    font-variation-settings: "opsz" 60, "wght" 480;
+    line-height: 1.0;
+    letter-spacing: -0.018em;
+    color: var(--fg);
+  }
+  .display em, .display .it {
+    font-style: italic;
+    font-weight: 480;
+    letter-spacing: -0.005em;
+  }
+  .display .accent { color: var(--accent); }
+  .display .accent-italic {
+    font-style: italic;
+    color: var(--accent);
+    letter-spacing: -0.005em;
+  }
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--fg-2);
+  }
+
+  .hairline { height: 1px; background: var(--hair-2); }
+
+  /* ============== SLIDE 1 / 2: LOOP DIAGRAMS ============== */
+  .loop-stage {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 80px;
+    align-items: center;
+  }
+  .loop-svg {
+    width: 100%;
+    max-width: 720px;
+    aspect-ratio: 1 / 1;
+    margin: 0 auto;
+  }
+  .loop-meta .num-tag {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    color: var(--fg-2);
+    text-transform: uppercase;
+    margin-bottom: 36px;
+  }
+  .loop-meta h2 {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(56px, 6.4vw, 110px);
+    line-height: 0.96;
+    letter-spacing: -0.022em;
+    margin-bottom: 36px;
+  }
+  .loop-meta h2 em { font-style: italic; color: var(--accent); }
+  .step-list {
+    display: grid;
+    gap: 0;
+    margin-top: 36px;
+    border-top: 1px solid var(--hair-2);
+  }
+  .step-list .step-row {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 18px;
+    align-items: baseline;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--hair-2);
+    transition: opacity 320ms var(--t);
+  }
+  .step-list .step-row .si {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--fg-3);
+    letter-spacing: 0.2em;
+    transition: color 320ms var(--t);
+  }
+  .step-list .step-row .sn {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: 30px;
+    color: var(--fg);
+    letter-spacing: -0.012em;
+  }
+  .step-list .step-row.dim .si,
+  .step-list .step-row.dim .sn {
+    color: var(--fg-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--fg-3);
+    text-decoration-thickness: 1px;
+    opacity: 0.78;
+  }
+  .step-list .step-row.is-active .si { color: var(--accent); }
+
+  /* ============== SLIDE 3: THREE QUESTIONS ============== */
+  .s-what .heading {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(56px, 6.4vw, 100px);
+    line-height: 0.98;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+    margin-bottom: 60px;
+    max-width: 1100px;
+  }
+  .s-what .heading em { font-style: italic; color: var(--accent); }
+  .s-what .grid {
+    display: grid;
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: 80px;
+    align-items: center;
+  }
+  .questions { display: grid; border-top: 1px solid var(--hair-2); }
+  .questions .q {
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    gap: 22px;
+    align-items: baseline;
+    padding: 32px 0;
+    border-bottom: 1px solid var(--hair-2);
+  }
+  .questions .q .qn {
+    font-family: var(--mono);
+    font-size: 14px;
+    letter-spacing: 0.22em;
+    color: var(--accent);
+    padding-top: 12px;
+  }
+  .questions .q .qt {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(28px, 2.8vw, 42px);
+    line-height: 1.15;
+    color: var(--fg);
+    letter-spacing: -0.014em;
+  }
+  .questions .q .qt em { font-style: italic; color: var(--accent); }
+
+  /* ============== SLIDE 4: REVERSE INTERVIEW ============== */
+  .s-map .stack {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: center;
+  }
+  .s-map .display { font-size: clamp(54px, 6.2vw, 100px); }
+  .s-map .display em { font-style: italic; color: var(--accent); }
+  .s-map .stats {
+    margin-top: 48px;
+    padding-top: 28px;
+    border-top: 1px solid var(--hair-2);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 36px;
+  }
+  .s-map .stat .num {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 480;
+    font-size: clamp(56px, 6vw, 104px);
+    line-height: 0.95;
+    color: var(--accent);
+    letter-spacing: -0.025em;
+    white-space: nowrap;
+  }
+  .s-map .stat .num em { font-style: italic; }
+  .s-map .stat .lbl {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--fg-2);
+    margin-top: 14px;
+    line-height: 1.5;
+  }
+  .qa-visual { width: 100%; max-width: 600px; margin: 0 auto; }
+
+  /* ============== PROMPT SLIDES ============== */
+  .prompt-slide .prompt-card {
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    border: 1px solid var(--hair-2);
+    border-radius: 4px;
+    padding: 64px 72px;
+    background: linear-gradient(180deg, var(--bg-2), var(--bg));
+    position: relative;
+  }
+  .prompt-slide .prompt-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0;
+    width: 64px; height: 1px;
+    background: var(--accent);
+  }
+  .prompt-slide .pcap {
+    margin-bottom: 40px;
+  }
+  .prompt-slide .pcap .lead {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--fg-2);
+  }
+  .prompt-slide .pcap .lead .accent { color: var(--accent); }
+  .prompt-text {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 480;
+    font-size: clamp(26px, 2.2vw, 34px);
+    line-height: 1.5;
+    letter-spacing: -0.008em;
+    color: var(--fg);
+  }
+  .prompt-text .hl {
+    background: var(--accent-soft);
+    padding: 0.04em 0.18em;
+    border-radius: 2px;
+  }
+  .prompt-text .var {
+    font-family: var(--mono);
+    font-size: 0.78em;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    vertical-align: 0.08em;
+  }
+
+  /* ============== SLIDE 6: PROVE HERO ============== */
+  .s-prove-1 .display {
+    font-size: clamp(86px, 11vw, 200px);
+  }
+  .s-prove-1 .display em { font-style: italic; color: var(--accent); }
+
+  /* ============== SLIDE 7: IDEA vs EVIDENCE ============== */
+  .s-prove-2 .duo {
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    gap: 0;
+    width: 100%;
+  }
+  .s-prove-2 .col {
+    padding: 32px 64px;
+    text-align: left;
+    min-height: 460px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .s-prove-2 .col:first-child { padding-left: 0; }
+  .s-prove-2 .col:last-child { padding-right: 0; }
+  .s-prove-2 .col .label {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--fg-2);
+    margin-bottom: 24px;
+  }
+  .s-prove-2 .col.right .label { color: var(--accent); }
+  .s-prove-2 .col h3 {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(70px, 7.8vw, 130px);
+    line-height: 0.95;
+    letter-spacing: -0.024em;
+  }
+  .s-prove-2 .col h3 em { font-style: italic; }
+  .s-prove-2 .col.right h3 { color: var(--accent); }
+  .s-prove-2 .col .desc {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 22px;
+    color: var(--fg-2);
+    line-height: 1.5;
+    margin-top: 32px;
+    max-width: 380px;
+  }
+  .s-prove-2 .visual { margin: 32px 0; height: 130px; }
+  .s-prove-2 .v-rule { background: var(--hair-2); }
+
+  /* ============== SLIDE 9: AGNOSTIC ============== */
+  .s-cap-2 .heading {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(54px, 6vw, 96px);
+    line-height: 0.98;
+    letter-spacing: -0.022em;
+    color: var(--fg);
+    margin-bottom: 56px;
+    max-width: 900px;
+  }
+  .s-cap-2 .heading em { font-style: italic; color: var(--accent); }
+  .agnostic-table {
+    display: grid;
+    border-top: 1px solid var(--hair-2);
+    max-width: 1080px;
+  }
+  .agnostic-row {
+    display: grid;
+    grid-template-columns: 0.85fr 90px 1.15fr;
+    align-items: center;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--hair-2);
+    gap: 24px;
+  }
+  .agnostic-row .from {
+    font-family: var(--mono);
+    font-size: 17px;
+    color: var(--fg-3);
+    letter-spacing: 0.02em;
+  }
+  .agnostic-row .arrow {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    color: var(--accent);
+  }
+  .agnostic-row .arrow svg { width: 70px; height: 14px; }
+  .agnostic-row .to {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: 28px;
+    color: var(--fg);
+    letter-spacing: -0.012em;
+  }
+  .agnostic-row .to em { font-style: italic; color: var(--accent); }
+
+  /* ============== SLIDE 10: BINARY 0/1 ============== */
+  .s-quality-1 { justify-content: center; }
+  .s-quality-1 .center {
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 64px;
+    width: 100%;
+  }
+  .s-quality-1 .binary {
+    display: flex;
+    align-items: baseline;
+    gap: 70px;
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 380;
+    font-size: clamp(200px, 28vw, 440px);
+    line-height: 0.85;
+    letter-spacing: -0.045em;
+  }
+  .s-quality-1 .binary .one { color: var(--accent); text-shadow: 0 0 60px var(--accent-line); }
+  .s-quality-1 .binary .or {
+    font-family: var(--display);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 0.18em;
+    color: var(--fg-3);
+    align-self: center;
+    letter-spacing: 0.02em;
+    text-transform: lowercase;
+  }
+  .s-quality-1 .caption {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(36px, 4vw, 64px);
+    line-height: 1.1;
+    letter-spacing: -0.018em;
+    color: var(--fg);
+    max-width: 900px;
+  }
+  .s-quality-1 .caption em { font-style: italic; color: var(--accent); }
+
+  /* ============== SLIDE 11: VAGUE vs BINARY ============== */
+  .s-quality-2 .heading {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(56px, 6.4vw, 110px);
+    line-height: 0.98;
+    letter-spacing: -0.022em;
+    margin-bottom: 64px;
+    max-width: 900px;
+  }
+  .s-quality-2 .heading em { font-style: italic; color: var(--accent); }
+  .s-quality-2 .duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 50px;
+  }
+  .s-quality-2 .check-card {
+    padding: 44px 44px;
+    border: 1px solid var(--hair-2);
+    border-radius: 3px;
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .s-quality-2 .check-card .badge {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    margin-bottom: 32px;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .s-quality-2 .check-card.vague .badge { color: var(--fg-3); }
+  .s-quality-2 .check-card.binary .badge { color: var(--accent); }
+  .s-quality-2 .check-card .badge .sym {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    display: inline-block;
+  }
+  .s-quality-2 .check-card.binary { border-color: var(--accent-line); }
+  .s-quality-2 .check-card.binary .badge .sym {
+    background: var(--accent);
+    border-color: var(--accent);
+    box-shadow: 0 0 12px var(--accent-line);
+  }
+  .s-quality-2 .check-card .quote {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(28px, 2.8vw, 40px);
+    line-height: 1.3;
+    color: var(--fg);
+    letter-spacing: -0.014em;
+  }
+  .s-quality-2 .check-card.vague .quote {
+    color: var(--fg-3);
+    font-style: italic;
+  }
+  .s-quality-2 .check-card.binary .quote em {
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  /* ============== SLIDE 12: SURGICAL ============== */
+  .s-patch-1 .stack {
+    display: grid;
+    grid-template-columns: 0.7fr 1.3fr;
+    gap: 60px;
+    align-items: center;
+  }
+  .s-patch-1 .surgical {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 420;
+    font-size: clamp(64px, 7.4vw, 130px);
+    line-height: 0.95;
+    letter-spacing: -0.03em;
+    color: var(--fg);
+  }
+  .s-patch-1 .surgical em { font-style: italic; color: var(--accent); }
+  .s-patch-1 .lede {
+    margin-top: 32px;
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 22px;
+    line-height: 1.5;
+    color: var(--fg-2);
+    max-width: 360px;
+  }
+  .s-patch-1 .visual { width: 100%; max-width: 820px; margin: 0 auto; }
+
+  /* ============== SLIDE 14: TOO MANY ============== */
+  .s-lib-1 .stack {
+    display: grid;
+    grid-template-columns: 1fr 1.1fr;
+    gap: 80px;
+    align-items: center;
+  }
+  .s-lib-1 .display { font-size: clamp(56px, 6.4vw, 100px); }
+  .s-lib-1 .display em { font-style: italic; color: var(--accent); }
+  .s-lib-1 .visual { width: 100%; max-width: 640px; margin: 0 auto; }
+
+  /* ============== SLIDE 15: HOW MANY ============== */
+  .s-lib-3 .heading {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(56px, 6.4vw, 110px);
+    line-height: 0.98;
+    letter-spacing: -0.022em;
+    margin-bottom: 56px;
+    max-width: 1100px;
+  }
+  .s-lib-3 .heading em { font-style: italic; color: var(--accent); }
+  .s-lib-3 .duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    align-items: stretch;
+  }
+  .s-lib-3 .col {
+    padding: 36px 56px;
+    position: relative;
+  }
+  .s-lib-3 .col + .col { border-left: 1px solid var(--hair-2); }
+  .s-lib-3 .col .lbl {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--fg-2);
+    margin-bottom: 18px;
+  }
+  .s-lib-3 .col.few .lbl { color: var(--fg-2); }
+  .s-lib-3 .col.many .lbl { color: var(--accent); }
+  .s-lib-3 .col h3 {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(56px, 6vw, 96px);
+    line-height: 0.96;
+    letter-spacing: -0.022em;
+    color: var(--fg);
+    margin-bottom: 16px;
+  }
+  .s-lib-3 .col.many h3 em { font-style: italic; color: var(--accent); }
+  .s-lib-3 .col.few h3 em { font-style: italic; }
+  .s-lib-3 .col .surface {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 24px;
+    color: var(--fg-2);
+    margin-bottom: 36px;
+    line-height: 1.4;
+  }
+  .s-lib-3 .col .surface .accent { color: var(--accent); font-style: normal; font-family: var(--display); font-weight: 500; }
+  .s-lib-3 .col .visual { margin-top: 32px; }
+
+  /* ============== SLIDE 16: RECAP ============== */
+  .s-recap .slide-inner {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 56px;
+  }
+  .s-recap .judgment {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(40px, 4.4vw, 72px);
+    line-height: 1.1;
+    letter-spacing: -0.022em;
+    color: var(--fg);
+    max-width: 1280px;
+  }
+  .s-recap .judgment em { font-style: italic; color: var(--accent); }
+  .s-recap .judgment .muted { color: var(--fg-3); font-style: italic; }
+  .s-recap .rows {
+    display: grid;
+    grid-template-columns: 1fr;
+    border-top: 1px solid var(--hair-2);
+  }
+  .s-recap .recap-row {
+    display: grid;
+    grid-template-columns: 56px 1fr;
+    gap: 24px;
+    align-items: baseline;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--hair-2);
+    transition: opacity 360ms var(--t);
+  }
+  .s-recap .recap-row .rn {
+    font-family: var(--mono);
+    font-size: 13px;
+    letter-spacing: 0.22em;
+    color: var(--fg-3);
+    transition: color 320ms var(--t);
+  }
+  .s-recap .recap-row.is-active .rn { color: var(--accent); }
+  .s-recap .recap-row .rname {
+    font-family: var(--display);
+    font-variation-settings: "opsz" 60, "wght" 500;
+    font-size: clamp(32px, 3.6vw, 56px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    color: var(--fg);
+  }
+  .s-recap .recap-row .rname em { font-style: italic; }
+  .s-recap .recap-row.is-active .rname em { color: var(--accent); }
+  .s-recap .recap-row .rdesc {
+    font-family: var(--display);
+    font-style: italic;
+    font-size: 18px;
+    color: var(--fg-2);
+    margin-top: 6px;
+    line-height: 1.4;
+  }
+
+</style>
+</head>
+<body>
+
+<div class="frame">
+  <div class="counter">
+    <span class="cur" id="cur">01</span>
+    <span class="sep">/</span>
+    <span class="tot" id="tot">16</span>
+  </div>
+  <div class="step-indicator" id="stepIndicator"></div>
+
+  <aside class="nav">
+    <div class="nav-rule"></div>
+    <div class="nav-progress" id="navProgress"></div>
+    <ol class="chapters" id="chapters">
+      <li data-chapter="1"><span class="num">01</span><span class="label">The Loop</span></li>
+      <li data-chapter="2"><span class="num">02</span><span class="label">A Skill</span></li>
+      <li data-chapter="3"><span class="num">03</span><span class="label">Map</span></li>
+      <li data-chapter="4"><span class="num">04</span><span class="label">Prove</span></li>
+      <li data-chapter="5"><span class="num">05</span><span class="label">Capture</span></li>
+      <li data-chapter="6"><span class="num">06</span><span class="label">Patch</span></li>
+      <li data-chapter="7"><span class="num">07</span><span class="label">Library</span></li>
+      <li data-chapter="8"><span class="num">08</span><span class="label">Recap</span></li>
+    </ol>
+  </aside>
+
+  <main class="deck" id="deck" data-current-chapter="1">
+
+    <!-- ========== 01 — THE LOOP (animated) ========== -->
+    <section class="slide s-loop-1" data-chapter="1" data-steps="4">
+      <div class="slide-inner">
+        <div class="loop-stage">
+          <div class="loop-meta">
+            <div class="num-tag">A Four-Step Discipline</div>
+            <h2>The Skill <em>Loop</em>.</h2>
+            <div class="step-list">
+              <div class="step-row" data-target="1"><div class="si">01</div><div class="sn">Map the task</div></div>
+              <div class="step-row" data-target="2"><div class="si">02</div><div class="sn">Prove the task</div></div>
+              <div class="step-row" data-target="3"><div class="si">03</div><div class="sn">Capture the skill</div></div>
+              <div class="step-row" data-target="4"><div class="si">04</div><div class="sn">Patch the skill</div></div>
+            </div>
+          </div>
+          <div>
+            <svg class="loop-svg" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="300" cy="300" r="220" stroke="var(--hair-2)" stroke-width="1.2" fill="none"/>
+              <circle cx="300" cy="300" r="220" stroke="var(--accent)" stroke-width="1.2" fill="none" stroke-dasharray="5 9" stroke-opacity="0.55"/>
+              <g data-target="1">
+                <circle class="node-circle" cx="300" cy="80" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="300" y="72" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">01</text>
+                <text x="300" y="100" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Map</text>
+              </g>
+              <g data-target="2">
+                <circle class="node-circle" cx="520" cy="300" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="520" y="292" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">02</text>
+                <text x="520" y="320" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Prove</text>
+              </g>
+              <g data-target="3">
+                <circle class="node-circle" cx="300" cy="520" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="300" y="512" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">03</text>
+                <text x="300" y="540" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Capture</text>
+              </g>
+              <g data-target="4">
+                <circle class="node-circle" cx="80" cy="300" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="80" y="292" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">04</text>
+                <text x="80" y="320" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Patch</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 02 — SKIPPED MIDDLE ========== -->
+    <section class="slide s-loop-2" data-chapter="1">
+      <div class="slide-inner">
+        <div class="loop-stage">
+          <div class="loop-meta">
+            <div class="num-tag">Where Most People Stop</div>
+            <h2>They skip the <em>middle</em>.</h2>
+            <div class="step-list">
+              <div class="step-row"><div class="si">01</div><div class="sn">Map the task</div></div>
+              <div class="step-row dim"><div class="si">02</div><div class="sn">Prove the task</div></div>
+              <div class="step-row"><div class="si">03</div><div class="sn">Capture the skill</div></div>
+              <div class="step-row dim"><div class="si">04</div><div class="sn">Patch the skill</div></div>
+            </div>
+          </div>
+          <div>
+            <svg class="loop-svg" viewBox="0 0 600 600" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="300" cy="300" r="220" stroke="var(--hair-2)" stroke-width="1.2" fill="none"/>
+              <path d="M 300 80 L 300 520" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="6 8" fill="none"/>
+              <g fill="var(--accent)"><polygon points="293,506 300,520 307,506"/></g>
+              <text x="318" y="304" fill="var(--accent)" font-family="JetBrains Mono" font-size="12" letter-spacing="2.5" font-weight="500">SHORTCUT</text>
+              <g>
+                <circle cx="300" cy="80" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="300" y="72" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">01</text>
+                <text x="300" y="100" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Map</text>
+              </g>
+              <g opacity="0.55">
+                <circle cx="520" cy="300" r="64" fill="var(--bg)" stroke="var(--fg-2)" stroke-width="1"/>
+                <text x="520" y="292" text-anchor="middle" fill="var(--fg-2)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">02</text>
+                <text x="520" y="320" text-anchor="middle" fill="var(--fg-2)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500" text-decoration="line-through">Prove</text>
+                <line x1="475" y1="345" x2="565" y2="255" stroke="var(--fg-2)" stroke-width="1.2"/>
+              </g>
+              <g>
+                <circle cx="300" cy="520" r="64" fill="var(--bg)" stroke="var(--accent)" stroke-width="1.6"/>
+                <text x="300" y="512" text-anchor="middle" fill="var(--accent)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">03</text>
+                <text x="300" y="540" text-anchor="middle" fill="var(--fg)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500">Capture</text>
+              </g>
+              <g opacity="0.55">
+                <circle cx="80" cy="300" r="64" fill="var(--bg)" stroke="var(--fg-2)" stroke-width="1"/>
+                <text x="80" y="292" text-anchor="middle" fill="var(--fg-2)" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5">04</text>
+                <text x="80" y="320" text-anchor="middle" fill="var(--fg-2)" font-family="Newsreader" font-size="22" font-style="italic" font-weight="500" text-decoration="line-through">Patch</text>
+                <line x1="35" y1="345" x2="125" y2="255" stroke="var(--fg-2)" stroke-width="1.2"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 03 — THREE QUESTIONS ========== -->
+    <section class="slide s-what" data-chapter="2">
+      <div class="slide-inner">
+        <h2 class="heading">Three <em>yeses</em> &nbsp;→&nbsp; maybe a skill.</h2>
+        <div class="grid">
+          <div class="questions">
+            <div class="q"><div class="qn">01</div><div class="qt">Will I do this <em>again</em>?</div></div>
+            <div class="q"><div class="qn">02</div><div class="qt">Does <em>quality</em> matter each time?</div></div>
+            <div class="q"><div class="qn">03</div><div class="qt">Does this <em>shape</em> show up across topics?</div></div>
+          </div>
+          <div style="display:flex; justify-content:center;">
+            <svg viewBox="0 0 400 460" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%; max-width:380px;">
+              <text x="200" y="28" text-anchor="middle" font-family="JetBrains Mono" font-size="12" letter-spacing="2.5" fill="var(--fg-3)">FILTER</text>
+              <g>
+                <rect x="40" y="56" width="320" height="68" stroke="var(--hair-2)" stroke-width="1.2" fill="none"/>
+                <line x1="40" y1="124" x2="200" y2="180" stroke="var(--hair-2)" stroke-width="1"/>
+                <line x1="360" y1="124" x2="200" y2="180" stroke="var(--hair-2)" stroke-width="1"/>
+                <text x="200" y="98" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="var(--fg-2)" letter-spacing="2.5">REPEATS?</text>
+              </g>
+              <g>
+                <rect x="100" y="180" width="200" height="68" stroke="var(--hair-2)" stroke-width="1.2" fill="none"/>
+                <line x1="100" y1="248" x2="200" y2="298" stroke="var(--hair-2)" stroke-width="1"/>
+                <line x1="300" y1="248" x2="200" y2="298" stroke="var(--hair-2)" stroke-width="1"/>
+                <text x="200" y="222" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="var(--fg-2)" letter-spacing="2.5">QUALITY?</text>
+              </g>
+              <g>
+                <rect x="140" y="298" width="120" height="68" stroke="var(--accent)" stroke-width="1.6" fill="none"/>
+                <text x="200" y="338" text-anchor="middle" font-family="JetBrains Mono" font-size="13" fill="var(--accent)" letter-spacing="2.5">CROSSES?</text>
+              </g>
+              <g>
+                <line x1="200" y1="366" x2="200" y2="408" stroke="var(--accent)" stroke-width="1.4"/>
+                <polygon points="194,402 200,414 206,402" fill="var(--accent)"/>
+                <text x="200" y="448" text-anchor="middle" font-family="Newsreader" font-style="italic" font-size="32" fill="var(--accent)" font-weight="500">skill.</text>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 04 — REVERSE INTERVIEW ========== -->
+    <section class="slide s-map" data-chapter="3">
+      <div class="slide-inner">
+        <div class="stack">
+          <div>
+            <h1 class="display">
+              Have AI<br/>
+              <em>interview you</em>.
+            </h1>
+            <div class="stats">
+              <div class="stat">
+                <div class="num">13<em>—</em>15</div>
+                <div class="lbl">Cap on questions</div>
+              </div>
+              <div class="stat">
+                <div class="num">1<em>×</em></div>
+                <div class="lbl">One question<br/>at a time</div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <svg class="qa-visual" viewBox="0 0 600 540" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <g font-family="JetBrains Mono" font-size="14" letter-spacing="2">
+                <g><text x="0" y="46" fill="var(--accent)">Q.</text>
+                  <line x1="36" y1="40" x2="500" y2="40" stroke="var(--hair-2)" stroke-width="1"/>
+                  <line x1="36" y1="46" x2="320" y2="46" stroke="var(--accent)" stroke-width="1.6"/></g>
+                <g><text x="0" y="100" fill="var(--accent)">Q.</text>
+                  <line x1="36" y1="94" x2="500" y2="94" stroke="var(--hair-2)" stroke-width="1"/>
+                  <line x1="36" y1="100" x2="420" y2="100" stroke="var(--accent)" stroke-width="1.6"/></g>
+                <g><text x="0" y="154" fill="var(--accent)">Q.</text>
+                  <line x1="36" y1="148" x2="500" y2="148" stroke="var(--hair-2)" stroke-width="1"/>
+                  <line x1="36" y1="154" x2="260" y2="154" stroke="var(--accent)" stroke-width="1.6"/></g>
+                <g><text x="0" y="208" fill="var(--accent)">Q.</text>
+                  <line x1="36" y1="202" x2="500" y2="202" stroke="var(--hair-2)" stroke-width="1"/>
+                  <line x1="36" y1="208" x2="380" y2="208" stroke="var(--accent)" stroke-width="1.6"/></g>
+                <text x="0" y="260" fill="var(--fg-4)" font-size="20">⋮</text>
+                <g><text x="0" y="320" fill="var(--fg-3)">Q.</text>
+                  <line x1="36" y1="314" x2="500" y2="314" stroke="var(--hair-2)" stroke-width="1"/>
+                  <line x1="36" y1="320" x2="200" y2="320" stroke="var(--fg-3)" stroke-width="1.4"/></g>
+              </g>
+              <g>
+                <rect x="0" y="380" width="500" height="130" stroke="var(--accent)" stroke-width="1.4" fill="none"/>
+                <text x="20" y="412" font-family="JetBrains Mono" font-size="11" letter-spacing="2.5" fill="var(--accent)">SUMMARY OF THE PROCESS</text>
+                <line x1="20" y1="432" x2="320" y2="432" stroke="var(--fg-3)" stroke-width="1"/>
+                <line x1="20" y1="454" x2="380" y2="454" stroke="var(--fg-3)" stroke-width="1"/>
+                <line x1="20" y1="476" x2="260" y2="476" stroke="var(--fg-3)" stroke-width="1"/>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 05 — REVERSE INTERVIEW PROMPT ========== -->
+    <section class="slide prompt-slide" data-chapter="3">
+      <div class="slide-inner">
+        <div class="prompt-card">
+          <div class="pcap">
+            <div class="lead"><span class="accent">PROMPT 01</span> &nbsp;·&nbsp; THE REVERSE INTERVIEW</div>
+          </div>
+          <div class="prompt-text">
+            I want to create a skill for <span class="var">[recurring task]</span>. Do not create the skill yet. <span class="hl">Ask me one question at a time.</span> <span class="hl">Cap the interview at 15 questions.</span> Your goal is to understand the task, the inputs, the output, the quality standard, the common mistakes, and the edge cases. After you understand it, summarize the process back to me.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 06 — DO THE REAL TASK ========== -->
+    <section class="slide s-prove-1" data-chapter="4">
+      <div class="slide-inner">
+        <h1 class="display">
+          Do the<br/>
+          real <em>task</em><br/>
+          first.
+        </h1>
+      </div>
+    </section>
+
+    <!-- ========== 07 — IDEA vs EVIDENCE ========== -->
+    <section class="slide s-prove-2" data-chapter="4">
+      <div class="slide-inner">
+        <div class="duo">
+          <div class="col left">
+            <div class="label">CAPTURE FROM</div>
+            <h3><em>Idea.</em></h3>
+            <div class="visual">
+              <svg viewBox="0 0 360 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%; max-width:360px;">
+                <g stroke="var(--fg-3)" fill="none" stroke-width="1">
+                  <path d="M 20 80 Q 50 40, 80 70 Q 120 25, 160 60 Q 200 30, 240 65 Q 280 38, 340 70" stroke-dasharray="3 5"/>
+                  <path d="M 30 100 Q 70 78, 110 92 Q 160 65, 210 88 Q 260 70, 320 95" stroke-dasharray="3 5" opacity="0.6"/>
+                  <path d="M 20 118 Q 80 100, 140 110 Q 220 92, 320 116" stroke-dasharray="3 5" opacity="0.4"/>
+                </g>
+              </svg>
+            </div>
+            <div class="desc">Full of guesses. Vague where it should be specific.</div>
+          </div>
+          <div class="v-rule"></div>
+          <div class="col right">
+            <div class="label">CAPTURE FROM</div>
+            <h3>Evidence.</h3>
+            <div class="visual">
+              <svg viewBox="0 0 360 130" fill="none" xmlns="http://www.w3.org/2000/svg" style="width:100%; max-width:360px;">
+                <g stroke="var(--accent)" stroke-width="1.2" fill="none">
+                  <line x1="0" y1="20" x2="360" y2="20"/>
+                  <line x1="0" y1="55" x2="360" y2="55"/>
+                  <line x1="0" y1="90" x2="360" y2="90"/>
+                  <line x1="0" y1="125" x2="360" y2="125"/>
+                  <line x1="20" y1="0" x2="20" y2="130"/>
+                  <line x1="110" y1="0" x2="110" y2="130"/>
+                  <line x1="200" y1="0" x2="200" y2="130"/>
+                  <line x1="290" y1="0" x2="290" y2="130"/>
+                </g>
+                <g fill="var(--accent)">
+                  <rect x="22" y="22" width="86" height="30"/>
+                  <rect x="112" y="57" width="86" height="30" opacity="0.7"/>
+                  <rect x="202" y="22" width="86" height="30" opacity="0.4"/>
+                  <rect x="292" y="92" width="66" height="30" opacity="0.85"/>
+                </g>
+              </svg>
+            </div>
+            <div class="desc">A real run, with real corrections — and actual proof.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 08 — CAPTURE PROMPT ========== -->
+    <section class="slide prompt-slide" data-chapter="5">
+      <div class="slide-inner">
+        <div class="prompt-card">
+          <div class="pcap">
+            <div class="lead"><span class="accent">PROMPT 02</span> &nbsp;·&nbsp; THE CAPTURE</div>
+          </div>
+          <div class="prompt-text">
+            Review this full conversation. I want you to create a skill from <span class="hl">the process we just proved</span>. Keep the parts that are reusable. <span class="hl">Remove anything specific to this one client, this one date, or this one data set.</span> The skill should work on future inputs with the same kind of task. Include the steps, the quality checks, the output format, and the common mistakes to avoid.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 09 — AGNOSTIC ========== -->
+    <section class="slide s-cap-2" data-chapter="5">
+      <div class="slide-inner">
+        <h2 class="heading">Teach the <em>job</em>, not the example.</h2>
+        <div class="agnostic-table">
+          <div class="agnostic-row">
+            <div class="from">payroll for april 10, 2026</div>
+            <div class="arrow"><svg viewBox="0 0 70 14" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="7" x2="58" y2="7" stroke="currentColor" stroke-width="1.2"/><polygon points="52,2 62,7 52,12" fill="currentColor"/></svg></div>
+            <div class="to"><em>any</em> payroll period</div>
+          </div>
+          <div class="agnostic-row">
+            <div class="from">acme_payroll_v3.xlsx</div>
+            <div class="arrow"><svg viewBox="0 0 70 14" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="7" x2="58" y2="7" stroke="currentColor" stroke-width="1.2"/><polygon points="52,2 62,7 52,12" fill="currentColor"/></svg></div>
+            <div class="to"><em>this kind</em> of file</div>
+          </div>
+          <div class="agnostic-row">
+            <div class="from">client: northwind ltd.</div>
+            <div class="arrow"><svg viewBox="0 0 70 14" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="7" x2="58" y2="7" stroke="currentColor" stroke-width="1.2"/><polygon points="52,2 62,7 52,12" fill="currentColor"/></svg></div>
+            <div class="to"><em>any</em> client in the workflow</div>
+          </div>
+          <div class="agnostic-row">
+            <div class="from">columns: a, b, c, h, k</div>
+            <div class="arrow"><svg viewBox="0 0 70 14" xmlns="http://www.w3.org/2000/svg"><line x1="0" y1="7" x2="58" y2="7" stroke="currentColor" stroke-width="1.2"/><polygon points="52,2 62,7 52,12" fill="currentColor"/></svg></div>
+            <div class="to">columns of <em>hours, rate, totals</em></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 10 — BINARY 0 OR 1 (now under Capture) ========== -->
+    <section class="slide s-quality-1" data-chapter="5">
+      <div class="slide-inner" style="align-items:center;">
+        <div class="center">
+          <div class="binary">
+            <span>0</span>
+            <span class="or">OR</span>
+            <span class="one">1</span>
+          </div>
+          <div class="caption">Every quality rule must answer&nbsp;<em>yes</em>&nbsp;or&nbsp;<em>no</em>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 11 — VAGUE vs BINARY (now under Capture) ========== -->
+    <section class="slide s-quality-2" data-chapter="5">
+      <div class="slide-inner">
+        <h2 class="heading"><em>Vague</em> or <em>binary</em>.</h2>
+        <div class="duo">
+          <div class="check-card vague">
+            <div class="badge"><span class="sym"></span>VAGUE</div>
+            <div class="quote">"Make sure the output is accurate."</div>
+          </div>
+          <div class="check-card binary">
+            <div class="badge"><span class="sym"></span>BINARY</div>
+            <div class="quote"><em>Every action item has an owner.</em></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 12 — SURGICAL ========== -->
+    <section class="slide s-patch-1" data-chapter="6">
+      <div class="slide-inner">
+        <div class="stack">
+          <div>
+            <div class="surgical"><em>Surgical.</em></div>
+            <div class="lede">Add the one rule that prevents the mistake. Don't rewrite the manual.</div>
+          </div>
+          <div>
+            <svg class="visual" viewBox="0 0 720 520" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <!-- Header label -->
+              <text x="60" y="32" font-family="JetBrains Mono" font-size="16" letter-spacing="2.6" fill="var(--fg-2)" font-weight="500">SKILL</text>
+              <line x1="60" y1="48" x2="160" y2="48" stroke="var(--hair-2)" stroke-width="1.4"/>
+              <!-- Existing rules (faded lines) -->
+              <g stroke="var(--fg-3)" stroke-width="1.6">
+                <line x1="80" y1="92" x2="540" y2="92"/>
+                <line x1="80" y1="130" x2="500" y2="130"/>
+                <line x1="80" y1="168" x2="560" y2="168"/>
+                <line x1="80" y1="206" x2="520" y2="206"/>
+                <line x1="80" y1="244" x2="480" y2="244"/>
+              </g>
+              <!-- + indicator + new rule (highlighted, accent) -->
+              <g>
+                <text x="48" y="298" font-family="JetBrains Mono" font-size="32" font-weight="500" fill="var(--accent)">+</text>
+                <line x1="80" y1="290" x2="580" y2="290" stroke="var(--accent)" stroke-width="3"/>
+                <text x="600" y="297" font-family="JetBrains Mono" font-size="18" letter-spacing="2.4" fill="var(--accent)" font-weight="500">NEW</text>
+              </g>
+              <!-- More existing rules below -->
+              <g stroke="var(--fg-3)" stroke-width="1.6">
+                <line x1="80" y1="338" x2="530" y2="338"/>
+                <line x1="80" y1="376" x2="490" y2="376"/>
+                <line x1="80" y1="414" x2="550" y2="414"/>
+                <line x1="80" y1="452" x2="510" y2="452"/>
+                <line x1="80" y1="490" x2="460" y2="490"/>
+              </g>
+              <!-- Bracket on left showing "untouched" -->
+              <g stroke="var(--fg-2)" stroke-width="1.2" fill="none">
+                <path d="M 38 84 L 30 84 L 30 252 L 38 252"/>
+                <path d="M 38 332 L 30 332 L 30 498 L 38 498"/>
+              </g>
+              <text x="22" y="174" font-family="JetBrains Mono" font-size="13" letter-spacing="2.4" fill="var(--fg-2)" transform="rotate(-90 22 174)" font-weight="500">UNTOUCHED</text>
+              <text x="22" y="422" font-family="JetBrains Mono" font-size="13" letter-spacing="2.4" fill="var(--fg-2)" transform="rotate(-90 22 422)" font-weight="500">UNTOUCHED</text>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 13 — PATCH PROMPT ========== -->
+    <section class="slide prompt-slide" data-chapter="6">
+      <div class="slide-inner">
+        <div class="prompt-card">
+          <div class="pcap">
+            <div class="lead"><span class="accent">PROMPT 03</span> &nbsp;·&nbsp; THE PATCH</div>
+          </div>
+          <div class="prompt-text">
+            I just corrected the output. <span class="hl">Make a surgical edit to the skill</span> so it does this correctly in the future. Do not rewrite the whole skill. <span class="hl">Only add the rule needed to prevent this mistake.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 14 — TOO MANY SKILLS ========== -->
+    <section class="slide s-lib-1" data-chapter="7">
+      <div class="slide-inner">
+        <div class="stack">
+          <div>
+            <h1 class="display">
+              Skills feel <em>free</em>.<br/>
+              They aren't.
+            </h1>
+          </div>
+          <div>
+            <svg viewBox="-30 0 650 460" fill="none" xmlns="http://www.w3.org/2000/svg" class="visual" style="width:100%; max-width:660px;">
+              <g>
+                <text x="0" y="24" font-family="JetBrains Mono" font-size="13" letter-spacing="2.6" fill="var(--fg-2)">CROWDED</text>
+                <!-- Subtle bracket grouping the four near-duplicates -->
+                <g stroke="var(--accent)" stroke-width="1.3" fill="none" opacity="0.55">
+                  <path d="M -10 50 L -16 50 L -16 160 L -10 160"/>
+                </g>
+                <g font-family="Newsreader" font-size="20" fill="var(--fg-2)" font-weight="450">
+                  <text x="0" y="62" fill="var(--accent)" fill-opacity="0.75">— client report</text>
+                  <text x="0" y="92" fill="var(--accent)" fill-opacity="0.75">— client update</text>
+                  <text x="0" y="122" fill="var(--accent)" fill-opacity="0.75">— client summary</text>
+                  <text x="0" y="152" fill="var(--accent)" fill-opacity="0.75">— client digest</text>
+                  <text x="0" y="182">— meeting notes</text>
+                  <text x="0" y="212">— meeting recap</text>
+                  <text x="0" y="242">— follow-up email</text>
+                  <text x="0" y="272">— action items</text>
+                  <text x="0" y="302">— sales follow-up</text>
+                  <text x="0" y="332">— vendor email</text>
+                  <text x="0" y="362">— payroll v1</text>
+                  <text x="0" y="392">— payroll v2</text>
+                </g>
+                <line x1="290" y1="20" x2="290" y2="400" stroke="var(--hair-2)"/>
+              </g>
+              <g transform="translate(330 0)">
+                <text x="0" y="24" font-family="JetBrains Mono" font-size="12" letter-spacing="2.6" fill="var(--accent)">CURATED</text>
+                <g font-family="Newsreader" font-size="26" font-weight="500">
+                  <text x="0" y="80" fill="var(--fg)">— client report</text>
+                  <text x="0" y="138" fill="var(--fg)">— meeting follow-up</text>
+                  <text x="0" y="196" fill="var(--fg)">— payroll billing</text>
+                </g>
+                <g stroke="var(--accent)" stroke-width="1.6">
+                  <line x1="0" y1="90" x2="220" y2="90"/>
+                  <line x1="0" y1="148" x2="260" y2="148"/>
+                  <line x1="0" y1="206" x2="240" y2="206"/>
+                </g>
+              </g>
+            </svg>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 15 — HOW MANY SKILLS (animated 2 steps, starts on browser) ========== -->
+    <section class="slide s-lib-3" data-chapter="7" data-steps="2" data-initial-step="1">
+      <div class="slide-inner">
+        <h2 class="heading">The <em>count</em> decides the surface.</h2>
+        <div class="duo">
+          <div class="col few" data-target="1">
+            <div class="lbl">A FEW SKILLS</div>
+            <h3>Browser.</h3>
+            <div class="surface">Keep the library tight; the AI sees them all.</div>
+            <div class="visual">
+              <svg viewBox="0 0 360 110" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <g fill="var(--fg-2)">
+                  <circle cx="36" cy="50" r="10"/>
+                  <circle cx="100" cy="50" r="10"/>
+                  <circle cx="164" cy="50" r="10"/>
+                </g>
+                <g font-family="JetBrains Mono" font-size="11" letter-spacing="1.5" fill="var(--fg-2)" text-anchor="middle">
+                  <text x="36" y="84">a</text>
+                  <text x="100" y="84">b</text>
+                  <text x="164" y="84">c</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+          <div class="col many" data-target="2">
+            <div class="lbl">MANY SKILLS</div>
+            <h3>Desktop <em>agent</em>.</h3>
+            <div class="surface">Group by context — let the folder do the choosing.</div>
+            <div class="visual">
+              <svg viewBox="0 0 480 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <g stroke="var(--accent)" stroke-width="1.6" fill="none">
+                  <path d="M 0 28 L 30 28 L 36 18 L 110 18 L 110 100 L 0 100 Z"/>
+                  <path d="M 130 28 L 160 28 L 166 18 L 240 18 L 240 100 L 130 100 Z"/>
+                  <path d="M 260 28 L 290 28 L 296 18 L 370 18 L 370 100 L 260 100 Z"/>
+                </g>
+                <g fill="var(--accent)">
+                  <circle cx="35" cy="60" r="5"/><circle cx="55" cy="60" r="5"/><circle cx="75" cy="60" r="5"/>
+                  <circle cx="35" cy="80" r="5"/><circle cx="55" cy="80" r="5"/>
+                  <circle cx="165" cy="60" r="5"/><circle cx="185" cy="60" r="5"/><circle cx="205" cy="60" r="5"/>
+                  <circle cx="165" cy="80" r="5"/>
+                  <circle cx="295" cy="60" r="5"/><circle cx="315" cy="60" r="5"/><circle cx="335" cy="60" r="5"/>
+                  <circle cx="295" cy="80" r="5"/><circle cx="315" cy="80" r="5"/>
+                </g>
+                <g font-family="JetBrains Mono" font-size="11" letter-spacing="1.5" fill="var(--accent)" text-anchor="middle">
+                  <text x="55" y="124">payroll</text>
+                  <text x="185" y="124">meetings</text>
+                  <text x="315" y="124">brand</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 16 — RECAP + JUDGMENT (animated, starts on step 1) ========== -->
+    <section class="slide s-recap" data-chapter="8" data-steps="4" data-initial-step="1">
+      <div class="slide-inner">
+        <div class="judgment">
+          Skills don't save <span class="muted">prompts</span>. They save <em>judgment</em>.
+        </div>
+        <div class="rows">
+          <div class="recap-row" data-target="1">
+            <div class="rn">01</div>
+            <div>
+              <div class="rname">Map.</div>
+              <div class="rdesc">Out of your head.</div>
+            </div>
+          </div>
+          <div class="recap-row" data-target="2">
+            <div class="rn">02</div>
+            <div>
+              <div class="rname">Prove.</div>
+              <div class="rdesc">With real work.</div>
+            </div>
+          </div>
+          <div class="recap-row" data-target="3">
+            <div class="rn">03</div>
+            <div>
+              <div class="rname"><em>Capture.</em></div>
+              <div class="rdesc">Only what's reusable.</div>
+            </div>
+          </div>
+          <div class="recap-row" data-target="4">
+            <div class="rn">04</div>
+            <div>
+              <div class="rname">Patch.</div>
+              <div class="rdesc">Surgically. Over time.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+  (function () {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const chapters = Array.from(document.querySelectorAll('#chapters li'));
+    const deck = document.getElementById('deck');
+    const curEl = document.getElementById('cur');
+    const totEl = document.getElementById('tot');
+    const navProgress = document.getElementById('navProgress');
+    const stepIndicator = document.getElementById('stepIndicator');
+
+    let cur = 0;
+    let curStep = 0;
+    totEl.textContent = String(slides.length).padStart(2, '0');
+
+    function getMaxSteps(slide) {
+      return parseInt(slide.dataset.steps || '0');
+    }
+    function getInitialStep(slide) {
+      return parseInt(slide.dataset.initialStep || '0');
+    }
+
+    function applyStep() {
+      const slide = slides[cur];
+      // Clear all is-active
+      slide.querySelectorAll('[data-target].is-active').forEach(el => el.classList.remove('is-active'));
+      // Mark slide as having steps if applicable
+      const max = getMaxSteps(slide);
+      if (max > 0) {
+        slide.classList.add('has-steps');
+        slide.classList.toggle('step-active', curStep > 0);
+        if (curStep > 0) {
+          slide.querySelectorAll(`[data-target="${curStep}"]`).forEach(el => el.classList.add('is-active'));
+        }
+      } else {
+        slide.classList.remove('has-steps', 'step-active');
+      }
+      // Update step indicator
+      if (max > 0) {
+        stepIndicator.innerHTML = '';
+        for (let i = 1; i <= max; i++) {
+          const dot = document.createElement('span');
+          dot.className = 'dot' + (i <= curStep ? ' on' : '');
+          stepIndicator.appendChild(dot);
+        }
+        stepIndicator.classList.add('visible');
+      } else {
+        stepIndicator.classList.remove('visible');
+      }
+    }
+
+    function update() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+      const ch = parseInt(slides[cur].dataset.chapter);
+      deck.dataset.currentChapter = ch;
+      curEl.textContent = String(cur + 1).padStart(2, '0');
+      chapters.forEach((li) => {
+        const liCh = parseInt(li.dataset.chapter);
+        li.classList.toggle('active', liCh === ch);
+        li.classList.toggle('past', liCh < ch);
+      });
+      const chIdx = ch - 1;
+      const chapList = document.getElementById('chapters');
+      const chapItems = chapList.querySelectorAll('li');
+      if (chapItems.length && chapItems[chIdx]) {
+        const target = chapItems[chIdx].getBoundingClientRect();
+        const navList = chapList.getBoundingClientRect();
+        const top = target.top - navList.top + (target.height / 2);
+        navProgress.style.height = `${Math.max(0, top)}px`;
+      }
+      applyStep();
+    }
+
+    function next() {
+      const slide = slides[cur];
+      const max = getMaxSteps(slide);
+      if (curStep < max) {
+        curStep++;
+        applyStep();
+      } else if (cur < slides.length - 1) {
+        cur++;
+        curStep = getInitialStep(slides[cur]);
+        update();
+      }
+    }
+    function prev() {
+      const slide = slides[cur];
+      const initial = getInitialStep(slide);
+      if (curStep > initial) {
+        curStep--;
+        applyStep();
+      } else if (cur > 0) {
+        cur--;
+        const newSlide = slides[cur];
+        curStep = getMaxSteps(newSlide); // land on last step when going back
+        update();
+      }
+    }
+    function go(i, step) {
+      if (i < 0 || i >= slides.length) return;
+      cur = i;
+      curStep = (typeof step === 'number') ? step : getInitialStep(slides[i]);
+      update();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault(); next();
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault(); prev();
+      } else if (e.key === 'Home') {
+        e.preventDefault(); go(0);
+      } else if (e.key === 'End') {
+        e.preventDefault(); go(slides.length - 1);
+      } else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+        else document.exitFullscreen();
+      }
+    });
+
+    chapters.forEach((li) => {
+      li.addEventListener('click', () => {
+        const liCh = parseInt(li.dataset.chapter);
+        const idx = slides.findIndex(s => parseInt(s.dataset.chapter) === liCh);
+        if (idx >= 0) go(idx);
+      });
+    });
+
+    window.deckGo = go;
+
+    // Hash navigation: #N or #N.S (slide.step)
+    function goFromHash() {
+      const m = location.hash.match(/^#(\d+)(?:\.(\d+))?$/);
+      if (m) {
+        const n = parseInt(m[1]);
+        if (n >= 1 && n <= slides.length) {
+          cur = n - 1;
+          curStep = m[2] ? parseInt(m[2]) : getInitialStep(slides[cur]);
+          update();
+        }
+      }
+    }
+    window.addEventListener('hashchange', goFromHash);
+    window.addEventListener('resize', update);
+    update();
+    goFromHash();
+  })();
+</script>
+
+</body>
+</html>
